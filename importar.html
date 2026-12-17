@@ -36,7 +36,7 @@ async function auth(){
 }
 function clean(){previews.forEach(URL.revokeObjectURL);previews=[]}
 function preview(f){const url=URL.createObjectURL(f);previews.push(url);return url}
-function captureKey(f){const m=f.name.match(/(?:^|\\D)(20\\d{2})[-_]?([01]\\d)[-_]?([0-3]\\d)[-_ ]?([0-2]\\d)[-_]?([0-5]\\d)[-_]?([0-5]\\d)(?:\\D|$)/);return m?m.slice(1,7).join(""):null}
+function captureKey(f){const m=f.name.match(/(?:^|\D)(20\d{2})[-_]?([01]\d)[-_]?([0-3]\d)[-_ ]?([0-2]\d)[-_]?([0-5]\d)[-_]?([0-5]\d)(?:\D|$)/);return m?m.slice(1,7).join(""):null}
 function comparePhotoFiles(a,b){const ka=captureKey(a),kb=captureKey(b);if(ka&&kb)return ka.localeCompare(kb)||a.name.localeCompare(b.name,undefined,{numeric:true});if(ka!==null&&kb===null)return -1;if(kb!==null&&ka===null)return 1;return a.name.localeCompare(b.name,undefined,{numeric:true})||a.lastModified-b.lastModified}
 function makeGroup(files){return {id:crypto.randomUUID(),files,name:"",description:"",category:"",price:"",status:"disponivel",reviewed:false}}
 function render(){
