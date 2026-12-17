@@ -5,7 +5,7 @@
 ## Fluxo
 1. Entre em `admin.html` e clique em **Cadastro inteligente com IA**.
 2. Selecione fotos consecutivas e clique em **Organizar fotos**.
-3. Clique em **Identificar com IA**. A opção **Publicar automaticamente após a IA** vem marcada, conforme solicitado. Desmarque-a para revisar primeiro.
+3. Clique em **Identificar com IA**. A opção **Publicar automaticamente após a IA** começa DESMARCADA por segurança durante os testes. Marque-a depois de validar o agrupamento.
 4. O sistema analisa janelas de até 6 fotos com sobreposição de 2 fotos, compara decisões sobre pares adjacentes e separa os grupos em caso de divergência.
 5. Se a opção automática estiver ativa, os anúncios identificados são inseridos em `items` com `price: null`, `status: disponivel` e fotos no bucket `fotos`.
 6. Entre no painel para editar preços e demais campos. A vitrine atual exibe preço vazio quando ele é nulo.
@@ -33,3 +33,15 @@
 2. Adicionar persistência de rascunhos e progresso de upload.
 3. Melhorar identificação e validação de produtos com confiança baixa.
 4. Testar com o lote real de 10 fotos (3 de O Silmarillion, 2 de O Hobbit, 4 do box O Senhor dos Anéis, 1 de Recursão).
+
+## Roteiro de teste seguro (sem gravar produtos)
+1. Atualize o código implantado da Edge Function com a versão desta branch. Mantenha a verificação JWT ativada.
+2. Para experimentar a interface sem afetar a loja, abra `importar.html` em uma prévia da branch (não é necessário mesclar na `main`).
+3. Faça login no painel e escolha as dez fotos de teste na ordem original.
+4. Clique em **Organizar fotos** e confira a sequência.
+5. Deixe **Publicar automaticamente após a IA** DESMARCADO e clique em **Identificar com IA**.
+6. Confira se há quatro grupos: 3 fotos de O Silmarillion, 2 de O Hobbit, 4 do box O Senhor dos Anéis e 1 de Recursão.
+7. Se o agrupamento falhar, não publique. Revise o erro e os logs da Edge Function.
+8. Somente após testes, ative a publicação automática. A primeira publicação deve ser em um ambiente de teste ou com poucos itens reais.
+
+**Observação:** A análise com IA pode consumir cota ou gerar cobrança, mesmo quando não publica produtos. A prévia da branch não está hospedada automaticamente pelo GitHub.
