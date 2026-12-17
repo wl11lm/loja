@@ -2,7 +2,7 @@
 // Secrets: GEMINI_API_KEY, SUPABASE_URL, SUPABASE_ANON_KEY
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 Deno.serve(async req => {
- const headers={"Content-Type":"application/json","Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+ const headers={"Content-Type":"application/json","Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version","Access-Control-Allow-Methods":"POST, OPTIONS"};
  const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
  if(req.method==="OPTIONS")return new Response(null,{headers});
  if(req.method!=="POST")return reply({error:"Método não permitido"},405);
