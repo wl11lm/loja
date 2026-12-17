@@ -63,3 +63,14 @@ dialog::backdrop{background:#0f172a88}
 .admin-photo button{padding:5px 8px;font-size:12px}
 .eyebrow{font-size:11px;font-weight:750;letter-spacing:.12em;color:#64748b;margin:0 0 5px}
 @media(max-width:600px){main{padding:25px 14px 90px}.grade{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.card img{padding:5px}.info{padding:10px}.barra{flex-direction:column}.barra input{width:100%}.linha{align-items:flex-start;flex-direction:column}}
+
+/* Galeria ampliada, com linguagem visual limpa e editorial */
+.detail-photo{padding:3px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;flex:none;cursor:zoom-in}
+.detail-photo img{height:190px;max-width:220px;object-fit:contain;display:block}
+.lightbox{width:min(1150px,97vw);max-width:none;height:min(94vh,980px);padding:16px;border:0;border-radius:18px}
+.lightbox-top,.lightbox-bottom{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.lightbox-top span{font-size:13px;font-weight:650;color:#64748b}
+.lightbox-bottom{justify-content:center;flex-wrap:wrap}
+.lightbox-stage{height:calc(100% - 110px);display:flex;align-items:center;justify-content:center;overflow:auto;background:#f6f7f9;border-radius:12px;margin:12px 0}
+.lightbox-stage img{max-width:94%;max-height:94%;object-fit:contain;transition:transform .15s}
+@media(max-width:600px){.detail-photo img{height:145px;max-width:155px}.lightbox{width:98vw;height:95vh;padding:10px}.lightbox-stage{height:calc(100% - 130px)}}
