@@ -17,7 +17,7 @@
   <div id="grade" class="grade"></div>
 </main>
 <button id="btn-carrinho" class="dark">Carrinho (0)</button>
-<dialog id="det"></dialog>
+<dialog id="det"></dialog><dialog id="lightbox" class="lightbox" aria-label="Visualizador de fotografias"><div class="lightbox-top"><span id="lightbox-label"></span><button onclick="closeLightbox()">✕ Fechar</button></div><div class="lightbox-stage"><img id="lightbox-img" alt="Foto ampliada"></div><div class="lightbox-bottom"><button onclick="lightboxStep(-1)">← Anterior</button><button onclick="lightboxZoom(-.5)">−</button><button onclick="lightboxZoom(.5)">+ Zoom</button><button onclick="lightboxStep(1)">Próxima →</button></div></dialog>
 <dialog id="car"></dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -56,11 +56,18 @@ function desenhar() {
   $("btn-carrinho").textContent = `Carrinho (${carrinho.length})`;
 }
 
+let lightboxPhotos=[],lightboxIndex=0,lightboxScale=1;
+function openLightbox(id,index){const item=itens.find(i=>i.id===id);lightboxPhotos=item?.photos||[];if(!lightboxPhotos.length)return;lightboxIndex=index;lightboxScale=1;drawLightbox();$("lightbox").showModal()}
+function drawLightbox(){$("lightbox-img").src=lightboxPhotos[lightboxIndex];$("lightbox-img").style.transform="scale("+lightboxScale+")";$("lightbox-label").textContent="Foto "+(lightboxIndex+1)+" de "+lightboxPhotos.length}
+function lightboxStep(delta){lightboxIndex=(lightboxIndex+delta+lightboxPhotos.length)%lightboxPhotos.length;lightboxScale=1;drawLightbox()}
+function lightboxZoom(delta){lightboxScale=Math.max(1,Math.min(5,lightboxScale+delta));drawLightbox()}
+function closeLightbox(){$("lightbox").close()}
+document.addEventListener("keydown",e=>{if(!$("lightbox").open)return;if(e.key==="ArrowLeft")lightboxStep(-1);if(e.key==="ArrowRight")lightboxStep(1);if(e.key==="+"||e.key==="=")lightboxZoom(.5);if(e.key==="-")lightboxZoom(-.5)});
 function detalhe(id) {
   const i = itens.find(x => x.id === id);
   const noCarrinho = carrinho.includes(id);
   $("det").innerHTML = `
-    <div class="fotos">${(i.photos || []).map(f => `<img src="${esc(f)}">`).join("")}</div>
+    <div class="fotos">${(i.photos || []).map((f,n) => `<button class="detail-photo" onclick="openLightbox(\'${id}\',${n})" aria-label="Ampliar foto ${n+1}"><img src="${esc(f)}" alt="Foto ${n+1} do produto"></button>`).join("")}</div><p class="aviso">Clique em uma foto para ampliar, navegar e dar zoom.</p>
     <h2>${esc(i.name)}</h2>
     <p class="preco">${preco(i.price)} · valor negociável</p>
     <p>${esc(i.description).replace(/\n/g, "<br>")}</p>
