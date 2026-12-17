@@ -9,7 +9,7 @@
 </head>
 <body>
 <main>
-  <h1>Admin</h1>
+  <p class="eyebrow">GERENCIAMENTO DA LOJA</p><h1>Painel administrativo</h1><p class="aviso">Cadastre, organize as fotos e atualize seus produtos.</p>
 
   <form id="login">
     <p><input id="user" placeholder="Usuário" autocomplete="username" required></p>
@@ -19,7 +19,7 @@
 
   <div id="painel" hidden>
     <p><button id="sair">Sair</button> <a class="btn dark" href="importar.html">Cadastro inteligente com IA</a></p>
-    <form id="form">
+    <form id="form" class="admin-form">
       <h2 id="form-titulo">Novo item</h2>
       <p><input id="nome" placeholder="Nome" required></p>
       <p><textarea id="desc" placeholder="Descrição" rows="3"></textarea></p>
@@ -30,7 +30,7 @@
         <option value="vendido">Vendido</option>
       </select></p>
       <p>Fotos: <input id="arquivos" type="file" accept="image/*" multiple></p>
-      <div id="atuais"></div>
+      <p class="aviso">A primeira foto é a capa. Use as setas para mudar a ordem antes de salvar.</p><div id="atuais" class="admin-photos"></div>
       <p><button class="dark">Salvar</button> <button type="button" id="cancelar">Cancelar</button></p>
     </form>
     <h2>Itens cadastrados</h2>
@@ -78,9 +78,18 @@ function comprimir(file) {
     img.src = URL.createObjectURL(file);
   });
 }
+function moverAtual(n,delta){const target=n+delta;if(target<0||target>=fotosAtuais.length)return;[fotosAtuais[n],fotosAtuais[target]]=[fotosAtuais[target],fotosAtuais[n]];desenharAtuais()}
 function desenharAtuais() {
-  $("atuais").innerHTML = fotosAtuais.map((f, n) =>
-    `<img src="${esc(f)}" height="60"> <a href="#" onclick="fotosAtuais.splice(${n},1);desenharAtuais();return false">remover</a> `).join("");
+ const host=$("atuais");host.replaceChildren();
+ fotosAtuais.forEach((url,n)=>{
+  const card=document.createElement("div");card.className="admin-photo";
+  const image=document.createElement("img");image.src=url;image.alt="Foto "+(n+1);
+  const label=document.createElement("small");label.textContent=n===0?"CAPA":"Foto "+(n+1);
+  const actions=document.createElement("div");
+  for(const [text,delta] of [["←",-1],["→",1]]){const b=document.createElement("button");b.type="button";b.textContent=text;b.disabled=n+delta<0||n+delta>=fotosAtuais.length;b.onclick=()=>moverAtual(n,delta);actions.append(b)}
+  const remove=document.createElement("button");remove.type="button";remove.textContent="Remover";remove.onclick=()=>{fotosAtuais.splice(n,1);desenharAtuais()};actions.append(remove);
+  card.append(label,image,actions);host.append(card);
+ });
 }
 
 // ----- criar / editar -----
