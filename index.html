@@ -44,7 +44,8 @@ async function carregar() {
 
 function desenhar() {
   const q = $("busca").value.toLowerCase(), c = $("cat").value;
-  const lista = itens.filter(i => (!c || i.category === c) && i.name.toLowerCase().includes(q));
+  const prioridade = { disponivel: 0, reservado: 1, vendido: 2 };
+  const lista = itens.filter(i => (!c || i.category === c) && i.name.toLowerCase().includes(q)).sort((a,b) => (prioridade[a.status] ?? 3) - (prioridade[b.status] ?? 3));
   $("grade").innerHTML = lista.map(i => `
     <div class="card ${i.status === "vendido" ? "vendido" : ""}" onclick="detalhe('${i.id}')">
       ${i.photos?.[0] ? `<img src="${esc(i.photos[0])}" loading="lazy">` : '<div class="sem-foto"></div>'}
