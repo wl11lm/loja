@@ -8,7 +8,9 @@ Deno.serve(async req => {
  if(req.method!=="POST")return reply({error:"Método não permitido"},405);
  const token=req.headers.get("Authorization");
  if(!token?.startsWith("Bearer "))return reply({error:"Autenticação necessária"},401);
- const client=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!,{global:{headers:{Authorization:token}}});
+ const publicKey=Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+ if(!publicKey)return reply({error:"Chave pública Supabase não disponível na função"},503);
+ const client=createClient(Deno.env.get("SUPABASE_URL")!,publicKey,{global:{headers:{Authorization:token}}});
  const {data:{user},error:authError}=await client.auth.getUser(token.slice(7));
  if(authError||!user)return reply({error:"Sessão inválida"},401);
  // IMPORTANT: Restrict access to known administrator IDs in production.
