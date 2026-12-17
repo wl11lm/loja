@@ -12,6 +12,7 @@ main{max-width:1050px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:
 .group textarea{min-height:80px}.msg{white-space:pre-wrap}.muted{color:#666;font-size:13px}
 
 .import-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}.eyebrow{font-size:11px;font-weight:750;letter-spacing:.12em;color:#64748b;margin:0 0 5px}.import-steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.import-steps span{background:#e9efff;color:#234a86;border-radius:999px;padding:7px 13px;font-size:12px;font-weight:700}.import-actions{background:white;border:1px solid #e2e8f0;padding:16px;border-radius:16px;box-shadow:0 5px 20px #1b2a4610}.group{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:18px;box-shadow:0 5px 18px #1b2a460a}.group h2{margin:0 0 12px}.thumbs{gap:10px;padding:6px 0 12px}.thumb{border:1px solid #e2e8f0;border-radius:10px;padding:5px;background:#f8fafc;cursor:grab}.thumb img{width:110px;height:130px;object-fit:contain;background:#fff}.photo-position{position:absolute;top:9px;left:9px;background:#1e293b;color:#fff;font-size:10px;font-weight:700;padding:3px 6px;border-radius:4px}.photo-controls{display:flex;gap:3px}.photo-controls button{flex:1}.thumb>button{margin-top:4px}.group input,.group textarea{border-radius:8px}.msg{background:#eff6ff;padding:10px 14px;border-radius:9px}#groups{margin-top:20px}@media(max-width:640px){.import-head{align-items:flex-start;flex-direction:column}.thumb img{width:95px;height:115px}}
+.filename{display:block;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:#64748b;margin:3px 0}.photo-viewer{max-width:min(1100px,96vw);width:96vw;height:min(92vh,900px);padding:14px;border:0;border-radius:16px}.viewer-top,.viewer-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.viewer-stage{height:calc(100% - 110px);display:flex;justify-content:center;align-items:center;overflow:auto;background:#f4f5f7;border-radius:10px;margin:12px 0}.viewer-stage img{max-width:90%;max-height:90%;object-fit:contain;transition:transform .15s}.viewer-bottom{justify-content:center}
 </style></head><body><main>
 <div class="import-head"><div><p class="eyebrow">PAINEL / CATÁLOGO</p><h1>Cadastro inteligente</h1><p class="muted">Organize, escolha a capa e publique vários produtos.</p></div><a class="btn" href="admin.html">← Voltar ao painel</a></div>
 <p>Selecione as fotos em sequência. Comece com uma foto de capa/frente para cada produto. A IA agrupa as fotos e pode publicar automaticamente sem preço. Confira os anúncios depois no painel.</p>
@@ -21,7 +22,7 @@ main{max-width:1050px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:
 <button id="analyze" class="dark">Agrupar com IA</button><label><input id="auto" type="checkbox"> Publicar automaticamente após análise</label><button id="publish" class="dark">Publicar itens restantes</button></div>
 <p class="muted">Arraste as fotos para mudar a ordem, ou use as setas. A primeira foto será a capa do anúncio. A IA também pode sugerir a melhor ordem (até 6 fotos por produto).</p>
 <p id="message" class="msg" role="status"></p><div id="groups"></div>
-</section></main>
+</section></main><dialog id="photo-viewer" class="photo-viewer"><div class="viewer-top"><strong id="viewer-title"></strong><button onclick="$(\'photo-viewer\').close()">✕ Fechar</button></div><div class="viewer-stage"><img id="viewer-img" alt="Foto ampliada"></div><div class="viewer-bottom"><button onclick="moveViewer(-1)">← Anterior</button><button onclick="zoomViewer(-0.5)">− Zoom</button><button onclick="zoomViewer(0.5)">+ Zoom</button><button onclick="moveViewer(1)">Próxima →</button></div></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script>
@@ -35,6 +36,8 @@ async function auth(){
 }
 function clean(){previews.forEach(URL.revokeObjectURL);previews=[]}
 function preview(f){const url=URL.createObjectURL(f);previews.push(url);return url}
+function captureKey(f){const m=f.name.match(/(?:^|\\D)(20\\d{2})[-_]?([01]\\d)[-_]?([0-3]\\d)[-_ ]?([0-2]\\d)[-_]?([0-5]\\d)[-_]?([0-5]\\d)(?:\\D|$)/);return m?m.slice(1,7).join(""):null}
+function comparePhotoFiles(a,b){const ka=captureKey(a),kb=captureKey(b);if(ka&&kb)return ka.localeCompare(kb)||a.name.localeCompare(b.name,undefined,{numeric:true});if(ka!==null&&kb===null)return -1;if(kb!==null&&ka===null)return 1;return a.name.localeCompare(b.name,undefined,{numeric:true})||a.lastModified-b.lastModified}
 function makeGroup(files){return {id:crypto.randomUUID(),files,name:"",description:"",category:"",price:"",status:"disponivel",reviewed:false}}
 function render(){
  const host=$("groups");host.replaceChildren();
@@ -52,13 +55,13 @@ function render(){
   const photos=document.createElement("div");photos.className="thumbs";
   g.files.forEach((f,j)=>{
    const d=document.createElement("div");d.className="thumb";
-   const img=document.createElement("img");img.src=f.url;img.alt=f.file.name;img.draggable=false;
+   const img=document.createElement("img");img.src=f.url;img.alt=f.file.name;img.draggable=false;img.title="Clique para ampliar";img.style.cursor="zoom-in";img.onclick=()=>openPhotoViewer(g.files,j);
    d.draggable=true;d.ondragstart=e=>{e.dataTransfer.setData("text/plain",JSON.stringify({group:idx,photo:j}));e.dataTransfer.effectAllowed="move"};d.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect="move"};d.ondrop=e=>{e.preventDefault();try{const from=JSON.parse(e.dataTransfer.getData("text/plain"));if(from.group!==idx)return;const [picked]=g.files.splice(from.photo,1);g.files.splice(j,0,picked);render()}catch{}};
    const position=document.createElement("span");position.className="photo-position";position.textContent=j===0?"CAPA":String(j+1);d.append(position);
    const controls=document.createElement("div");controls.className="photo-controls";for(const [symbol,delta] of [["←",-1],["→",1]]){const b=document.createElement("button");b.textContent=symbol;b.title="Mover foto";b.disabled=j+delta<0||j+delta>=g.files.length;b.onclick=()=>{const target=j+delta;[g.files[j],g.files[target]]=[g.files[target],g.files[j]];render()};controls.append(b)}
    const move=document.createElement("button");move.textContent="Mover →";move.disabled=idx===groups.length-1;
    move.onclick=()=>{groups[idx+1].files.unshift(g.files.splice(j,1)[0]);if(!g.files.length)groups.splice(idx,1);render()};
-   d.append(img,controls,move);photos.append(d);
+   const filename=document.createElement("small");filename.className="filename";filename.textContent=f.file.name;filename.title=f.file.name;d.append(img,filename,controls,move);photos.append(d);
   });el.append(photos);
   for(const [key,label,tag] of [["name","Nome","input"],["description","Descrição","textarea"],["category","Categoria","input"],["price","Preço (R$)","input"]]){
    const field=document.createElement(tag);field.placeholder=label;field.value=g[key];if(key==="price"){field.type="number";field.min="0";field.step="0.01"}
@@ -68,7 +71,7 @@ function render(){
  });
 }
 $("organize").onclick=()=>{
- clean();const fs=Array.from($("files").files).sort((a,b)=>a.lastModified-b.lastModified||a.name.localeCompare(b.name,undefined,{numeric:true}));
+ clean();const fs=Array.from($("files").files).sort(comparePhotoFiles);
  if(!fs.length)return msg("Selecione as fotos primeiro.");
  // Um grupo inicial, sem presumir que toda mudança visual corresponde a outro produto.
  groups=[makeGroup(fs.map(file=>({file,url:preview(file)})))];render();
@@ -82,6 +85,11 @@ function compress(file,max=1100){
   image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Imagem inválida"))};image.src=url;
  });
 }
+let viewerFiles=[],viewerIndex=0,viewerZoom=1;
+function openPhotoViewer(files,index){viewerFiles=files;viewerIndex=index;viewerZoom=1;drawPhotoViewer();$("photo-viewer").showModal()}
+function drawPhotoViewer(){const f=viewerFiles[viewerIndex];$("viewer-img").src=f.url;$("viewer-title").textContent=f.file.name+" · "+(viewerIndex+1)+"/"+viewerFiles.length;$("viewer-img").style.transform="scale("+viewerZoom+")"}
+function moveViewer(n){viewerIndex=(viewerIndex+n+viewerFiles.length)%viewerFiles.length;viewerZoom=1;drawPhotoViewer()}
+function zoomViewer(n){viewerZoom=Math.max(1,Math.min(4,viewerZoom+n));drawPhotoViewer()}
 function base64(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=reject;r.readAsDataURL(blob)})}
 $("analyze").onclick=async()=>{
  if(!groups.length)return msg("Importe fotos primeiro.");
@@ -148,5 +156,6 @@ async function publishGroups(automatic=false){
 }
 $("publish").onclick=()=>publishGroups(false);
 
+document.addEventListener("keydown",e=>{if(!$("photo-viewer").open)return;if(e.key==="ArrowLeft")moveViewer(-1);if(e.key==="ArrowRight")moveViewer(1);if(e.key==="+"||e.key==="=")zoomViewer(.5);if(e.key==="-")zoomViewer(-.5)});
 auth();
 </script></body></html>
