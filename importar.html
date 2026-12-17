@@ -12,11 +12,11 @@ main{max-width:1050px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:
 .group textarea{min-height:80px}.msg{white-space:pre-wrap}.muted{color:#666;font-size:13px}
 </style></head><body><main>
 <h1>Cadastro inteligente</h1><p><a href="admin.html">← Voltar ao painel</a></p>
-<p>Selecione as fotos em sequência. Comece com uma foto de capa/frente para cada produto. Revise os grupos e os anúncios antes de publicar.</p>
+<p>Selecione as fotos em sequência. Comece com uma foto de capa/frente para cada produto. A IA agrupa as fotos e pode publicar automaticamente sem preço. Confira os anúncios depois no painel.</p>
 <div id="gate">Verificando login…</div>
 <section id="app" hidden>
 <div class="toolbar"><input id="files" type="file" accept="image/*" multiple><button id="organize">Organizar fotos</button>
-<button id="analyze">Identificar com IA</button><button id="publish" class="dark">Publicar anúncios com preço</button></div>
+<button id="analyze">Identificar com IA</button><label><input id="auto" type="checkbox" checked> Publicar automaticamente após a IA</label><button id="publish" class="dark">Publicar itens restantes</button></div>
 <p class="muted">A ordem inicial usa a data de modificação dos arquivos (quando disponível) e o nome como desempate. Confira a ordem antes de publicar. Use “Novo produto aqui” para separar um grupo; “Juntar ao anterior” para unir.</p>
 <p id="message" class="msg" role="status"></p><div id="groups"></div>
 </section></main>
@@ -80,31 +80,45 @@ $("analyze").onclick=async()=>{
  if(!groups.length)return msg("Importe fotos primeiro.");
  const btn=$("analyze");btn.disabled=true;
  try{
-  // Processar em blocos pequenos para limitar payload e custo.
-  const flat=groups.flatMap(g=>g.files);const suggested=[];
-  for(let i=0;i<flat.length;i+=6){
-   msg("Analisando fotos "+(i+1)+"–"+Math.min(i+6,flat.length)+" de "+flat.length+"…");
+  // Janelas sobrepostas: cada fronteira de produto é examinada pelo menos uma vez.
+  const flat=groups.flatMap(g=>g.files);
+  const votes=Array.from({length:Math.max(0,flat.length-1)},()=>[]);
+  const suggestions=[];
+  const starts=[];for(let i=0;i<flat.length;i+=4)starts.push(i);
+  for(const i of starts){
    const chunk=flat.slice(i,i+6);
+   if(!chunk.length)continue;
+   msg("Analisando fotos "+(i+1)+"–"+Math.min(i+6,flat.length)+" de "+flat.length+"…");
    const images=await Promise.all(chunk.map(async f=>({mimeType:"image/jpeg",data:await base64(await compress(f.file,640))})));
    const {data,error}=await db.functions.invoke("catalog-ai",{body:{mode:"sequence",images}});
-   if(error)throw new Error(error.message+" (verifique se a função catalog-ai está implantada)");
+   if(error)throw new Error(error.message+" (verifique a função catalog-ai)");
    if(!Array.isArray(data?.items))throw new Error("Resposta inesperada da IA");
-   for(const item of data.items){
-    const ids=(item.indices||[]).filter(n=>Number.isInteger(n)&&n>=0&&n<chunk.length).map(n=>i+n);
-    if(ids.length)suggested.push({...item,ids});
-   }
+   const assignment=new Array(chunk.length).fill(-1);
+   data.items.forEach((item,k)=>{
+    if(!Array.isArray(item.indices))throw new Error("Índices inválidos da IA");
+    item.indices.forEach(n=>{if(!Number.isInteger(n)||n<0||n>=chunk.length||assignment[n]!==-1)throw new Error("Agrupamento inconsistente");assignment[n]=k});
+    suggestions.push({index:i+(item.indices[0]??0),...item});
+   });
+   if(assignment.some(n=>n<0))throw new Error("A IA não atribuiu todas as fotos");
+   for(let j=0;j<chunk.length-1;j++)votes[i+j].push(assignment[j]===assignment[j+1]);
   }
-  // Reconciliar grupos apenas quando cada foto foi atribuída exatamente uma vez.
-  const counts=new Array(flat.length).fill(0);suggested.forEach(x=>x.ids.forEach(i=>counts[i]++));
-  if(counts.some(n=>n!==1))throw new Error("A IA não agrupou todas as fotos com segurança. Nada foi alterado; faça o agrupamento manual.");
-  groups=suggested.sort((a,b)=>a.ids[0]-b.ids[0]).map(x=>({...makeGroup(x.ids.map(i=>flat[i])),name:x.name||"",description:x.description||"",category:x.category||"",reviewed:true}));
-  render();msg("Sugestões geradas. Confira agrupamentos, títulos e descrições e preencha os preços.");
+  // Em caso de discordância entre janelas, preferir separar em vez de juntar itens diferentes.
+  const boundaries=votes.map(v=>v.length>0&&v.every(Boolean));
+  const ranges=[];let first=0;
+  for(let i=0;i<flat.length;i++)if(i===flat.length-1||!boundaries[i]){ranges.push([first,i+1]);first=i+1}
+  groups=ranges.map(([a,b])=>{
+   const match=suggestions.find(x=>x.index>=a&&x.index<b&&typeof x.name==="string"&&x.name.trim());
+   return {...makeGroup(flat.slice(a,b)),name:match?.name||"Produto a identificar",description:match?.description||"",category:match?.category||"",reviewed:true};
+  });
+  render();
+  msg(groups.length+" produtos identificados. Confira os agrupamentos no painel.");
+  if($("auto").checked)await publishGroups(true);
  }catch(e){msg("Não foi possível analisar: "+e.message)}finally{btn.disabled=false}
 };
-$("publish").onclick=async()=>{
- const ready=groups.filter(g=>g.name.trim()&&g.price!==""&&Number.isFinite(Number(g.price))&&Number(g.price)>=0);
- if(!ready.length)return msg("Nenhum anúncio com nome e preço válido.");
- if(!confirm("Publicar "+ready.length+" anúncios? Confira as fotos e os preços antes de continuar."))return;
+async function publishGroups(automatic=false){
+ const ready=groups.filter(g=>g.name.trim()&&g.files.length&& (g.price===""||(Number.isFinite(Number(g.price))&&Number(g.price)>=0)));
+ if(!ready.length)return msg("Nenhum anúncio válido para publicar.");
+ if(!automatic&&!confirm("Publicar "+ready.length+" anúncios, inclusive os que estão sem preço?"))return;
  const btn=$("publish");btn.disabled=true;let done=0;
  try{
   for(const g of [...ready]){
@@ -116,13 +130,16 @@ $("publish").onclick=async()=>{
      const {error}=await db.storage.from("fotos").upload(key,await compress(f.file),{contentType:"image/jpeg"});
      if(error)throw error;uploaded.push(key);urls.push(db.storage.from("fotos").getPublicUrl(key).data.publicUrl);
     }
-    const {error}=await db.from("items").insert({name:g.name.trim(),description:g.description,category:g.category.trim()||null,price:Number(g.price),status:"disponivel",photos:urls});
+    const price=g.price===""?null:Number(g.price);
+    const {error}=await db.from("items").insert({name:g.name.trim(),description:g.description,category:g.category.trim()||null,price,status:"disponivel",photos:urls});
     if(error)throw error;
    }catch(e){if(uploaded.length)await db.storage.from("fotos").remove(uploaded);throw e}
    groups=groups.filter(x=>x.id!==g.id);done++;render();await sleep(100);
   }
-  msg(done+" anúncios publicados com sucesso.");
- }catch(e){msg(done+" anúncios publicados. Erro no próximo: "+e.message+". Os restantes continuam nesta página.")}finally{btn.disabled=false}
-};
+  msg(done+" anúncios publicados. Edite os preços em admin.html.");
+ }catch(e){msg(done+" anúncios publicados. Erro: "+e.message+". Os restantes continuam nesta página.")}finally{btn.disabled=false}
+}
+$("publish").onclick=()=>publishGroups(false);
+
 auth();
 </script></body></html>
