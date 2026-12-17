@@ -1,27 +1,35 @@
-# Cadastro inteligente — versão inicial
+# Cadastro inteligente — protótipo em revisão
 
-Esta implementação está em uma branch separada e **não foi implantada nem testada em produção**.
+**Ainda não implantado nem validado em produção.** As alterações estão somente na branch `feature/cadastro-inteligente`.
 
-## O que já existe
-- `importar.html`: upload de fotos, revisão visual, divisão/união manual de grupos, campos de nome, descrição, categoria e preço, publicação sequencial na tabela `items` e bucket `fotos`.
-- `supabase/functions/catalog-ai/index.ts`: função autenticada que chama Gemini sem expor a chave no navegador.
+## Fluxo
+1. Entre em `admin.html` e clique em **Cadastro inteligente com IA**.
+2. Selecione fotos consecutivas e clique em **Organizar fotos**.
+3. Clique em **Identificar com IA**. A opção **Publicar automaticamente após a IA** vem marcada, conforme solicitado. Desmarque-a para revisar primeiro.
+4. O sistema analisa janelas de até 6 fotos com sobreposição de 2 fotos, compara decisões sobre pares adjacentes e separa os grupos em caso de divergência.
+5. Se a opção automática estiver ativa, os anúncios identificados são inseridos em `items` com `price: null`, `status: disponivel` e fotos no bucket `fotos`.
+6. Entre no painel para editar preços e demais campos. A vitrine atual exibe preço vazio quando ele é nulo.
 
-## Configuração necessária
-1. No Supabase do projeto, configure os secrets `GEMINI_API_KEY` e `CATALOG_ADMIN_UIDS` (IDs UUID dos usuários autorizados, separados por vírgula). Nunca coloque a chave em `config.js` ou no GitHub.
-2. Implante a Edge Function `catalog-ai` pelo Supabase CLI ou dashboard. Exemplo: `supabase functions deploy catalog-ai`.
-3. Confirme as políticas RLS da tabela `items` e do bucket `fotos`: somente administradores devem inserir, alterar ou excluir. A função exige UUID autorizado, mas a publicação direta no navegador também depende das políticas do banco.
-4. Abra `importar.html` após autenticar-se em `admin.html`. Ainda não há link automático no painel.
-5. Faça o primeiro teste com 3–6 fotos e preços fictícios em ambiente de teste, antes de publicar produtos reais.
+## Configuração
+- No projeto Supabase, configurar os secrets `GEMINI_API_KEY` e `CATALOG_ADMIN_UIDS` (UUID dos usuários administradores, separados por vírgula).
+- Implantar `catalog-ai` com Supabase CLI ou dashboard. Exemplo: `supabase functions deploy catalog-ai`.
+- Conferir as políticas RLS de `items` e Storage `fotos` para que somente administradores possam escrever. A função de IA verifica o UUID autorizado, mas os uploads/inserts feitos pelo navegador dependem das políticas RLS.
+- Testar inicialmente com um projeto de teste e poucas fotos, antes de ativar publicação automática na loja real.
+- Verificar se a coluna `price` aceita NULL no banco.
+- Não armazenar chaves de IA em `config.js` ou no GitHub.
 
-## Limitações da primeira versão
-- A separação por IA ocorre em lotes de até seis fotos: um produto cujas fotos cruzem a fronteira entre lotes poderá ser dividido. **Revise e una esses grupos manualmente.**
-- A ordenação usa `lastModified` e nome de arquivo, que podem não corresponder à captura original após transferências.
-- A publicação exige nome e preço, mas ainda não persiste rascunhos no servidor nem possui retomada após fechar a página.
-- Não há detecção automática de duplicatas nem consulta externa de ISBN.
-- Não há garantia de precisão da IA; sempre revise os anúncios.
-- O uso da Gemini API pode gerar custos conforme seu plano e cotas.
+## Limitações e cuidados
+- **Publicação automática não tem revisão prévia**: agrupamentos e nomes incorretos podem ir ao ar.
+- A IA pode confundir box com livros separados. A sobreposição reduz, mas não elimina o risco.
+- Se o usuário fechar a página após publicar, não há persistência dos grupos locais nem proteção contra reenviar as mesmas fotos em uma nova sessão.
+- O envio de imagens e a criação de itens não são uma transação única. Em falhas de rede, pode ser necessário verificar se um item já foi criado.
+- A ordenação por `lastModified` pode divergir da ordem de captura após transferências.
+- Não há consulta de ISBN, limites de gasto por usuário, testes automatizados ou identificação de duplicatas.
+- Uso da Gemini API sujeito a quotas e eventual cobrança.
+- A publicação sem preço é visível na vitrine, mas a interface não mostra texto como “Preço a combinar”; ela apenas omite o valor.
 
-## Próximas melhorias
-- Link no painel administrativo, prévia com reordenação e fronteiras entre lotes.
-- Rascunhos persistentes e prevenção de publicação duplicada.
-- Consulta de ISBN, verificação de custo/cotas e testes automatizados.
+## Próximas etapas recomendadas
+1. Implementar chave idempotente por importação para impedir anúncios duplicados.
+2. Adicionar persistência de rascunhos e progresso de upload.
+3. Melhorar identificação e validação de produtos com confiança baixa.
+4. Testar com o lote real de 10 fotos (3 de O Silmarillion, 2 de O Hobbit, 4 do box O Senhor dos Anéis, 1 de Recursão).
