@@ -108,7 +108,7 @@ $("analyze").onclick=async()=>{
   for(let i=0;i<flat.length;i++)if(i===flat.length-1||!boundaries[i]){ranges.push([first,i+1]);first=i+1}
   groups=ranges.map(([a,b])=>{
    const match=suggestions.find(x=>x.index===a&&typeof x.name==="string"&&x.name.trim()) || suggestions.find(x=>x.index>=a&&x.index<b&&typeof x.name==="string"&&x.name.trim());
-   return {...makeGroup(flat.slice(a,b)),name:match?.name||"Produto a identificar",description:match?.description||"",category:match?.category||"",reviewed:true};
+   return {...makeGroup(flat.slice(a,b)),name:match?.name||"Produto a identificar",description:"",category:match?.category||"",reviewed:true};
   });
   render();
   msg(groups.length+" produtos identificados. Confira os agrupamentos no painel.");
