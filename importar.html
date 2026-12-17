@@ -10,14 +10,16 @@ main{max-width:1050px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:
 .thumb button{display:block;font-size:12px;width:100%;padding:4px}
 .group input,.group textarea{box-sizing:border-box;width:100%;margin:5px 0;padding:8px}
 .group textarea{min-height:80px}.msg{white-space:pre-wrap}.muted{color:#666;font-size:13px}
+
+.import-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}.eyebrow{font-size:11px;font-weight:750;letter-spacing:.12em;color:#64748b;margin:0 0 5px}.import-steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.import-steps span{background:#e9efff;color:#234a86;border-radius:999px;padding:7px 13px;font-size:12px;font-weight:700}.import-actions{background:white;border:1px solid #e2e8f0;padding:16px;border-radius:16px;box-shadow:0 5px 20px #1b2a4610}.group{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:18px;box-shadow:0 5px 18px #1b2a460a}.group h2{margin:0 0 12px}.thumbs{gap:10px;padding:6px 0 12px}.thumb{border:1px solid #e2e8f0;border-radius:10px;padding:5px;background:#f8fafc;cursor:grab}.thumb img{width:110px;height:130px;object-fit:contain;background:#fff}.photo-position{position:absolute;top:9px;left:9px;background:#1e293b;color:#fff;font-size:10px;font-weight:700;padding:3px 6px;border-radius:4px}.photo-controls{display:flex;gap:3px}.photo-controls button{flex:1}.thumb>button{margin-top:4px}.group input,.group textarea{border-radius:8px}.msg{background:#eff6ff;padding:10px 14px;border-radius:9px}#groups{margin-top:20px}@media(max-width:640px){.import-head{align-items:flex-start;flex-direction:column}.thumb img{width:95px;height:115px}}
 </style></head><body><main>
-<h1>Cadastro inteligente</h1><p><a href="admin.html">← Voltar ao painel</a></p>
+<div class="import-head"><div><p class="eyebrow">PAINEL / CATÁLOGO</p><h1>Cadastro inteligente</h1><p class="muted">Organize, escolha a capa e publique vários produtos.</p></div><a class="btn" href="admin.html">← Voltar ao painel</a></div>
 <p>Selecione as fotos em sequência. Comece com uma foto de capa/frente para cada produto. A IA agrupa as fotos e pode publicar automaticamente sem preço. Confira os anúncios depois no painel.</p>
 <div id="gate">Verificando login…</div>
 <section id="app" hidden>
-<div class="toolbar"><input id="files" type="file" accept="image/*" multiple><button id="organize">Organizar fotos</button>
-<button id="analyze">Identificar com IA</button><label><input id="auto" type="checkbox"> Publicar automaticamente após a IA (ativar depois do teste)</label><button id="publish" class="dark">Publicar itens restantes</button></div>
-<p class="muted">A ordem inicial usa a data de modificação dos arquivos (quando disponível) e o nome como desempate. Confira a ordem antes de publicar. Use “Novo produto aqui” para separar um grupo; “Juntar ao anterior” para unir.</p>
+<div class="import-steps"><span>01 · Fotos</span><span>02 · Identificação</span><span>03 · Publicação</span></div><div class="toolbar import-actions"><input id="files" type="file" accept="image/*" multiple><button id="organize">Carregar fotos</button>
+<button id="analyze" class="dark">Agrupar com IA</button><label><input id="auto" type="checkbox"> Publicar automaticamente após análise</label><button id="publish" class="dark">Publicar itens restantes</button></div>
+<p class="muted">Arraste as fotos para mudar a ordem, ou use as setas. A primeira foto será a capa do anúncio. A IA também pode sugerir a melhor ordem (até 6 fotos por produto).</p>
 <p id="message" class="msg" role="status"></p><div id="groups"></div>
 </section></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -44,14 +46,19 @@ function render(){
   split.onclick=()=>{const pos=Number(prompt("A partir de qual foto começa o próximo produto? (2 a "+g.files.length+")","2"));if(!Number.isInteger(pos)||pos<2||pos>g.files.length)return;groups.splice(idx+1,0,makeGroup(g.files.splice(pos-1)));render()};
   const merge=document.createElement("button");merge.textContent="Juntar ao anterior";merge.disabled=idx===0;
   merge.onclick=()=>{groups[idx-1].files.push(...g.files);groups.splice(idx,1);render()};
-  bar.append(split,merge);el.append(bar);
+  const rank=document.createElement("button");rank.textContent="✨ Escolher melhores fotos com IA";rank.disabled=g.files.length<2||g.files.length>6;rank.title=g.files.length>6?"A IA avalia até 6 fotos por vez":"";
+  rank.onclick=async()=>{rank.disabled=true;msg("Avaliando qualidade das fotos do produto "+(idx+1)+"…");try{const images=await Promise.all(g.files.map(async f=>({mimeType:"image/jpeg",data:await base64(await compress(f.file,640))})));const {data,error}=await db.functions.invoke("catalog-ai",{body:{mode:"rank",images}});if(error)throw error;if(!Array.isArray(data?.order)||data.order.length!==g.files.length||new Set(data.order).size!==g.files.length||data.order.some(n=>!Number.isInteger(n)||n<0||n>=g.files.length))throw Error("Ordem inválida da IA");const old=[...g.files];g.files=data.order.map(n=>old[n]);render();msg("Ordem sugerida pela IA. A primeira foto será a capa.");}catch(e){msg("Não foi possível ordenar: "+e.message);rank.disabled=false}};
+  bar.append(split,merge,rank);el.append(bar);
   const photos=document.createElement("div");photos.className="thumbs";
   g.files.forEach((f,j)=>{
    const d=document.createElement("div");d.className="thumb";
-   const img=document.createElement("img");img.src=f.url;img.alt=f.file.name;
+   const img=document.createElement("img");img.src=f.url;img.alt=f.file.name;img.draggable=false;
+   d.draggable=true;d.ondragstart=e=>{e.dataTransfer.setData("text/plain",JSON.stringify({group:idx,photo:j}));e.dataTransfer.effectAllowed="move"};d.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect="move"};d.ondrop=e=>{e.preventDefault();try{const from=JSON.parse(e.dataTransfer.getData("text/plain"));if(from.group!==idx)return;const [picked]=g.files.splice(from.photo,1);g.files.splice(j,0,picked);render()}catch{}};
+   const position=document.createElement("span");position.className="photo-position";position.textContent=j===0?"CAPA":String(j+1);d.append(position);
+   const controls=document.createElement("div");controls.className="photo-controls";for(const [symbol,delta] of [["←",-1],["→",1]]){const b=document.createElement("button");b.textContent=symbol;b.title="Mover foto";b.disabled=j+delta<0||j+delta>=g.files.length;b.onclick=()=>{const target=j+delta;[g.files[j],g.files[target]]=[g.files[target],g.files[j]];render()};controls.append(b)}
    const move=document.createElement("button");move.textContent="Mover →";move.disabled=idx===groups.length-1;
    move.onclick=()=>{groups[idx+1].files.unshift(g.files.splice(j,1)[0]);if(!g.files.length)groups.splice(idx,1);render()};
-   d.append(img,move);photos.append(d);
+   d.append(img,controls,move);photos.append(d);
   });el.append(photos);
   for(const [key,label,tag] of [["name","Nome","input"],["description","Descrição","textarea"],["category","Categoria","input"],["price","Preço (R$)","input"]]){
    const field=document.createElement(tag);field.placeholder=label;field.value=g[key];if(key==="price"){field.type="number";field.min="0";field.step="0.01"}
