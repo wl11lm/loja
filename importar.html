@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Cadastro inteligente</title><link rel="stylesheet" href="style.css">
+<style>
+main{max-width:1050px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
+#groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.group{border:1px solid #ccc;border-radius:10px;padding:12px;min-width:0}
+.thumbs{display:flex;gap:5px;overflow-x:auto;margin:8px 0}.thumb{position:relative;flex:none}
+.thumb img{width:90px;height:105px;object-fit:cover;border-radius:5px}
+.thumb button{display:block;font-size:12px;width:100%;padding:4px}
+.group input,.group textarea{box-sizing:border-box;width:100%;margin:5px 0;padding:8px}
+.group textarea{min-height:80px}.msg{white-space:pre-wrap}.muted{color:#666;font-size:13px}
+</style></head><body><main>
+<h1>Cadastro inteligente</h1><p><a href="admin.html">← Voltar ao painel</a></p>
+<p>Selecione as fotos em sequência. Comece com uma foto de capa/frente para cada produto. A IA agrupa as fotos e pode publicar automaticamente sem preço. Confira os anúncios depois no painel.</p>
+<div id="gate">Verificando login…</div>
+<section id="app" hidden>
+<div class="toolbar"><input id="files" type="file" accept="image/*" multiple><button id="organize">Organizar fotos</button>
+<button id="analyze">Identificar com IA</button><label><input id="auto" type="checkbox"> Publicar automaticamente após a IA (ativar depois do teste)</label><button id="publish" class="dark">Publicar itens restantes</button></div>
+<p class="muted">A ordem inicial usa a data de modificação dos arquivos (quando disponível) e o nome como desempate. Confira a ordem antes de publicar. Use “Novo produto aqui” para separar um grupo; “Juntar ao anterior” para unir.</p>
+<p id="message" class="msg" role="status"></p><div id="groups"></div>
+</section></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+let groups=[], previews=[];
+const msg=s=>$("message").textContent=s;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function auth(){
+ const {data}=await db.auth.getSession();
+ $("gate").textContent=data.session?"":"Entre no painel administrativo antes de usar o importador.";
+ $("app").hidden=!data.session;
+}
+function clean(){previews.forEach(URL.revokeObjectURL);previews=[]}
+function preview(f){const url=URL.createObjectURL(f);previews.push(url);return url}
+function makeGroup(files){return {id:crypto.randomUUID(),files,name:"",description:"",category:"",price:"",status:"disponivel",reviewed:false}}
+function render(){
+ const host=$("groups");host.replaceChildren();
+ groups.forEach((g,idx)=>{
+  const el=document.createElement("article");el.className="group";
+  const h=document.createElement("h2");h.textContent="Produto "+(idx+1);el.append(h);
+  const bar=document.createElement("div");bar.className="toolbar";
+  const split=document.createElement("button");split.textContent="Novo produto aqui";split.disabled=g.files.length<2;
+  split.onclick=()=>{const pos=Number(prompt("A partir de qual foto começa o próximo produto? (2 a "+g.files.length+")","2"));if(!Number.isInteger(pos)||pos<2||pos>g.files.length)return;groups.splice(idx+1,0,makeGroup(g.files.splice(pos-1)));render()};
+  const merge=document.createElement("button");merge.textContent="Juntar ao anterior";merge.disabled=idx===0;
+  merge.onclick=()=>{groups[idx-1].files.push(...g.files);groups.splice(idx,1);render()};
+  bar.append(split,merge);el.append(bar);
+  const photos=document.createElement("div");photos.className="thumbs";
+  g.files.forEach((f,j)=>{
+   const d=document.createElement("div");d.className="thumb";
+   const img=document.createElement("img");img.src=f.url;img.alt=f.file.name;
+   const move=document.createElement("button");move.textContent="Mover →";move.disabled=idx===groups.length-1;
+   move.onclick=()=>{groups[idx+1].files.unshift(g.files.splice(j,1)[0]);if(!g.files.length)groups.splice(idx,1);render()};
+   d.append(img,move);photos.append(d);
+  });el.append(photos);
+  for(const [key,label,tag] of [["name","Nome","input"],["description","Descrição","textarea"],["category","Categoria","input"],["price","Preço (R$)","input"]]){
+   const field=document.createElement(tag);field.placeholder=label;field.value=g[key];if(key==="price"){field.type="number";field.min="0";field.step="0.01"}
+   field.oninput=()=>{g[key]=field.value};el.append(field);
+  }
+  const note=document.createElement("p");note.className="muted";note.textContent=g.files.length+" foto(s) • "+(g.reviewed?"IA analisou":"Aguardando revisão");el.append(note);host.append(el);
+ });
+}
+$("organize").onclick=()=>{
+ clean();const fs=Array.from($("files").files).sort((a,b)=>a.lastModified-b.lastModified||a.name.localeCompare(b.name,undefined,{numeric:true}));
+ if(!fs.length)return msg("Selecione as fotos primeiro.");
+ // Um grupo inicial, sem presumir que toda mudança visual corresponde a outro produto.
+ groups=[makeGroup(fs.map(file=>({file,url:preview(file)})))];render();
+ msg(fs.length+" fotos importadas. Separe os produtos com 'Novo produto aqui' ou use a identificação com IA.");
+};
+function compress(file,max=1100){
+ return new Promise((resolve,reject)=>{
+  const image=new Image(),url=URL.createObjectURL(file);
+  image.onload=()=>{const ratio=Math.min(1,max/Math.max(image.width,image.height));const c=document.createElement("canvas");c.width=Math.round(image.width*ratio);c.height=Math.round(image.height*ratio);c.getContext("2d").drawImage(image,0,0,c.width,c.height);
+   c.toBlob(blob=>{URL.revokeObjectURL(url);blob?resolve(blob):reject(new Error("Falha ao comprimir imagem"))},"image/jpeg",0.78)};
+  image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Imagem inválida"))};image.src=url;
+ });
+}
+function base64(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=reject;r.readAsDataURL(blob)})}
+$("analyze").onclick=async()=>{
+ if(!groups.length)return msg("Importe fotos primeiro.");
+ const btn=$("analyze");btn.disabled=true;
+ try{
+  // Janelas sobrepostas: cada fronteira de produto é examinada pelo menos uma vez.
+  const flat=groups.flatMap(g=>g.files);
+  const votes=Array.from({length:Math.max(0,flat.length-1)},()=>[]);
+  const suggestions=[];
+  const starts=[];for(let i=0;i<flat.length;i+=4)starts.push(i);
+  for(const i of starts){
+   const chunk=flat.slice(i,i+6);
+   if(!chunk.length)continue;
+   msg("Analisando fotos "+(i+1)+"–"+Math.min(i+6,flat.length)+" de "+flat.length+"…");
+   const images=await Promise.all(chunk.map(async f=>({mimeType:"image/jpeg",data:await base64(await compress(f.file,640))})));
+   const {data,error}=await db.functions.invoke("catalog-ai",{body:{mode:"sequence",images}});
+   if(error)throw new Error(error.message+" (verifique a função catalog-ai)");
+   if(!Array.isArray(data?.items))throw new Error("Resposta inesperada da IA");
+   const assignment=new Array(chunk.length).fill(-1);
+   data.items.forEach((item,k)=>{
+    if(!Array.isArray(item.indices))throw new Error("Índices inválidos da IA");
+    item.indices.forEach(n=>{if(!Number.isInteger(n)||n<0||n>=chunk.length||assignment[n]!==-1)throw new Error("Agrupamento inconsistente");assignment[n]=k});
+    suggestions.push({index:i+(item.indices[0]??0),...item});
+   });
+   if(assignment.some(n=>n<0))throw new Error("A IA não atribuiu todas as fotos");
+   for(let j=0;j<chunk.length-1;j++)votes[i+j].push(assignment[j]===assignment[j+1]);
+  }
+  // Em caso de discordância entre janelas, preferir separar em vez de juntar itens diferentes.
+  const boundaries=votes.map(v=>v.length>0&&v.every(Boolean));
+  const ranges=[];let first=0;
+  for(let i=0;i<flat.length;i++)if(i===flat.length-1||!boundaries[i]){ranges.push([first,i+1]);first=i+1}
+  groups=ranges.map(([a,b])=>{
+   const match=suggestions.find(x=>x.index===a&&typeof x.name==="string"&&x.name.trim()) || suggestions.find(x=>x.index>=a&&x.index<b&&typeof x.name==="string"&&x.name.trim());
+   return {...makeGroup(flat.slice(a,b)),name:match?.name||"Produto a identificar",description:"",category:match?.category||"",reviewed:true};
+  });
+  render();
+  msg(groups.length+" produtos identificados. Confira os agrupamentos no painel.");
+  if($("auto").checked)await publishGroups(true); else msg(groups.length+" anúncios preparados, SEM PUBLICAR. Confira o agrupamento e, se estiver correto, publique manualmente.");
+ }catch(e){msg("Não foi possível analisar: "+e.message)}finally{btn.disabled=false}
+};
+async function publishGroups(automatic=false){
+ const ready=groups.filter(g=>g.name.trim()&&g.files.length&& (g.price===""||(Number.isFinite(Number(g.price))&&Number(g.price)>=0)));
+ if(!ready.length)return msg("Nenhum anúncio válido para publicar.");
+ if(!automatic&&!confirm("Publicar "+ready.length+" anúncios, inclusive os que estão sem preço?"))return;
+ const btn=$("publish");btn.disabled=true;let done=0;
+ try{
+  for(const g of [...ready]){
+   msg("Publicando "+(done+1)+" de "+ready.length+"…");
+   const urls=[],uploaded=[];
+   try{
+    for(const f of g.files){
+     const key=crypto.randomUUID()+".jpg";
+     const {error}=await db.storage.from("fotos").upload(key,await compress(f.file),{contentType:"image/jpeg"});
+     if(error)throw error;uploaded.push(key);urls.push(db.storage.from("fotos").getPublicUrl(key).data.publicUrl);
+    }
+    const price=g.price===""?null:Number(g.price);
+    const {error}=await db.from("items").insert({name:g.name.trim(),description:g.description,category:g.category.trim()||null,price,status:"disponivel",photos:urls});
+    if(error)throw error;
+   }catch(e){if(uploaded.length)await db.storage.from("fotos").remove(uploaded);throw e}
+   groups=groups.filter(x=>x.id!==g.id);done++;render();await sleep(100);
+  }
+  msg(done+" anúncios publicados. Edite os preços em admin.html.");
+ }catch(e){msg(done+" anúncios publicados. Erro: "+e.message+". Os restantes continuam nesta página.")}finally{btn.disabled=false}
+}
+$("publish").onclick=()=>publishGroups(false);
+
+auth();
+</script></body></html>
