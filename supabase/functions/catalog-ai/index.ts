@@ -21,8 +21,8 @@ Deno.serve(async req => {
  let body;
  try{body=await req.json()}catch{return reply({error:"JSON inválido"},400)}
  const images=body?.images;
- if(body?.mode!=="sequence"||!Array.isArray(images)||!images.length||images.length>6||images.some(x=>x.mimeType!=="image/jpeg"||typeof x.data!=="string"||x.data.length>1_500_000))return reply({error:"Envie até 6 imagens JPEG pequenas"},400);
- const prompt=`Você cataloga produtos usados de uma lojinha brasileira. As fotos estão em ordem cronológica. Agrupe fotos consecutivas do MESMO produto, mesmo quando ângulo/capa/lombada mudam. Não misture produtos diferentes. Cada índice de 0 a ${images.length-1} deve aparecer exatamente uma vez. Para cada grupo, devolva índices, name (título curto e factual), category ("Livros" para livros, ou categoria curta). Se não souber identificar, use "Produto a identificar". Responda SOMENTE JSON no formato {"items":[{"indices":[0,1],"name":"...","category":"..."}]}. Não gere descrição. Não inclua preço.`;
+ if(!["sequence","rank"].includes(body?.mode)||!Array.isArray(images)||!images.length||images.length>6||images.some(x=>x.mimeType!=="image/jpeg"||typeof x.data!=="string"||x.data.length>1_500_000))return reply({error:"Envie até 6 imagens JPEG pequenas"},400);
+ const prompt=body.mode==="rank" ? `Avalie estas ${images.length} fotos do MESMO produto para uma loja de usados. Escolha a melhor foto para ser a primeira do anúncio: nitidez, enquadramento, iluminação, capa/frente legível e visão completa. Ordene todas as fotos por qualidade de apresentação, preservando todos os índices de 0 a ${images.length-1}, sem repetir. Responda APENAS JSON {"order":[0,1]}.` : `Você cataloga produtos usados de uma lojinha brasileira. As fotos estão em ordem cronológica. Agrupe fotos consecutivas do MESMO produto, mesmo quando ângulo/capa/lombada mudam. Não misture produtos diferentes. Cada índice de 0 a ${images.length-1} deve aparecer exatamente uma vez. Para cada grupo, devolva índices, name (título curto e factual), category ("Livros" para livros, ou categoria curta). Se não souber identificar, use "Produto a identificar". Responda SOMENTE JSON no formato {"items":[{"indices":[0,1],"name":"...","category":"..."}]}. Não gere descrição. Não inclua preço.`;
  const parts=[{text:prompt},...images.map(x=>({inline_data:{mime_type:"image/jpeg",data:x.data}}))];
  const model=Deno.env.get("GEMINI_MODEL")||"gemini-3.5-flash-lite";
  const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json",temperature:0.1}})});
@@ -31,6 +31,10 @@ Deno.serve(async req => {
  try{
   const raw=result.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||"";
   const parsed=JSON.parse(raw);
+  if(body.mode==="rank"){
+   if(!Array.isArray(parsed.order)||parsed.order.length!==images.length||new Set(parsed.order).size!==images.length||parsed.order.some((n:unknown)=>!Number.isInteger(n)||n<0||n>=images.length))throw Error("Ordem inválida");
+   return reply({order:parsed.order});
+  }
   if(!Array.isArray(parsed.items))throw Error("Formato inválido");
   return reply({items:parsed.items});
  }catch{return reply({error:"Resposta da IA inválida"},502)}
