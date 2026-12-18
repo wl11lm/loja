@@ -5,14 +5,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Itens à venda</title>
 <link rel="stylesheet" href="../style.css">
-</head>
+<link rel="stylesheet" href="loja.css"></head>
 <body>
-<main><a href="/">Página do William</a>
-  <h1 id="titulo"></h1>
+<header><a class="wm" href="/" aria-label="William Marreiro">wm<span>.</span></a><nav><a href="/">Início</a><a href="/#caderno">Caderno</a><a aria-current="page" href="/loja/">Loja</a></nav><button id="modo" aria-label="Modo escuro"></button></header>
+<script>
+function modoLoja(dark){
+ document.documentElement.classList.toggle('noite',dark)
+ const btn=document.querySelector('#modo')
+ btn.textContent=dark?'☀':'☾'
+ btn.setAttribute('aria-pressed',dark)
+}
+modoLoja(localStorage.tema==='escuro')
+document.querySelector('#modo').onclick=()=>{const dark=!document.documentElement.classList.contains('noite');modoLoja(dark);localStorage.tema=dark?'escuro':'claro'}
+</script>
+<main><div class="intro"><span aria-hidden="true">📚</span><span aria-hidden="true">🛍️</span>
+<h1>Minha <strong>lojinha</strong></h1>
+  
   <p class="aviso">Todos os valores são negociáveis. Escolha os itens e fale comigo pelo WhatsApp.</p>
-  <div class="barra">
-    <input id="busca" placeholder="Buscar...">
-    <select id="cat"><option value="">Todas</option></select>
+</div><div class="barra">
+    <input id="busca" aria-label="Buscar na loja" placeholder="O que você procura?">
+    <select id="cat" aria-label="Categoria"><option value="">Todas</option></select>
   </div>
   <div id="grade" class="grade"></div>
 </main>
@@ -28,8 +40,8 @@ let carrinho = JSON.parse(localStorage.getItem("carrinho") || "[]"); // lista de
 const rotulo = { disponivel: "", reservado: "Reservado", vendido: "Vendido" };
 const preco = p => p == null ? "" : "R$ " + Number(p).toFixed(2).replace(".", ",");
 
-$("titulo").textContent = CONFIG.NOME_LOJA;
-document.title = CONFIG.NOME_LOJA;
+
+document.title = 'Lojinha · William Marreiro';
 
 async function carregar() {
   const { data, error } = await db.from("items").select("*").order("created_at", { ascending: false });
@@ -46,8 +58,9 @@ function desenhar() {
   const q = $("busca").value.toLowerCase(), c = $("cat").value;
   const prioridade = { disponivel: 0, reservado: 1, vendido: 2 };
   const lista = itens.filter(i => (!c || i.category === c) && i.name.toLowerCase().includes(q)).sort((a,b) => (prioridade[a.status] ?? 3) - (prioridade[b.status] ?? 3));
+  if(!lista.length){$("grade").textContent="Nenhum item encontrado.";return}
   $("grade").innerHTML = lista.map(i => `
-    <div class="card ${i.status === "vendido" ? "vendido" : ""}" onclick="detalhe('${i.id}')">
+    <div tabindex="0" role="button" onkeydown="if(event.key===\x27Enter\x27||event.key===\x27 \x27){event.preventDefault();this.click()}" class="card ${i.status === "vendido" ? "vendido" : ""}" onclick="detalhe('${i.id}')">
       ${i.photos?.[0] ? `<img src="${esc(i.photos[0])}" loading="lazy">` : '<div class="sem-foto"></div>'}
       <div class="info"><b>${esc(i.name)}</b><br>
         <span class="preco">${preco(i.price)}</span>

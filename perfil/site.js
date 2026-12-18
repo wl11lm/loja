@@ -69,20 +69,53 @@ posts.forEach(([year,icon,title,body,doi])=>{
  q('#posts').append(d)
 })
 const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
-q('#ask').onsubmit=async e=>{
+const faq=[
+['De onde ele é?',/origem|nasceu|de onde|natural de|quixeramobim/,'William é de Quixeramobim, no sertão central do Ceará. Estudou em Quixadá, na UFC.','#sobre'],
+['O que ele pesquisa?',/pesquisa|mestrado|unicamp|xai|viva bem/,'William escolheu a Unicamp para o mestrado. Seu interesse é entender como explicar as decisões de modelos de IA no projeto Viva Bem.','#sobre'],
+['Como foi o TCC?',/tcc|guidao|navegacao|zephyr/,projects[0][2]+' '+projects[0][3],'#projetos'],
+['Quais esportes pratica?',/esporte|hobb|tenis|tennis|bike|mtb|praia|corrida|trilha|musculacao/,'Tênis, beach tennis, corrida, musculação, mountain bike e trilhas. Também curte uma praia.','#caderno'],
+['Como marcar uma reunião?',/agenda|contato|reuniao|horario|disponibil|marcar/,'Para combinar uma reunião, confira as opções de contato na seção Um café virtual.','#booking'],
+['Quem é o William?',/quem|formacao|graduacao|graduou|engenheiro|faculdade/,'William Marreiro Brito é engenheiro de computação pela UFC em Quixadá e técnico em Informática. Participou do PET Tecnologia da Informação e liderou uma iniciativa de letramento digital.','#sobre'],
+['Quantos artigos?',/quant.*(artigo|publica)|^publicacoes$|^artigos$/,'O portfólio reúne '+papers.length+' artigos. Você pode filtrar por ano e abrir os trabalhos pelo DOI.','#publicacoes'],
+['Loja',/loja|lojinha|comprar|venda/,'Na lojinha, você pode escolher os itens e combinar a compra pelo WhatsApp.','/loja/']]
+const log=q('#result'),ask=q('#ask'),topic=q('#topic'),modeLabel=q('#mode')
+let busy=false
+const info=[...faq.map(f=>f[2]),...projects.map(p=>p.join(' ')),...papers.map(p=>p[1]+' · '+p[0])]
+const local=Promise.resolve().then(async()=>window.LanguageModel&&await LanguageModel.availability()==='available').catch(()=>false)
+local.then(ok=>{if(ok)modeLabel.textContent='Respostas do perfil e IA local neste navegador'})
+function say(message,user=false,links=[]){
+ const p=document.createElement('p');p.textContent=message
+ if(user)p.className='user'
+ for(const [title,url] of links){const a=document.createElement('a');a.href=url;a.textContent=title;p.append(a)}
+ log.append(p);log.scrollTop=log.scrollHeight;q('#clear').hidden=false
+ return p
+}
+for(const [title] of faq.slice(0,5)){
+ const button=document.createElement('button');button.textContent=title
+ button.onclick=()=>{if(!busy){topic.value=title;ask.requestSubmit()}}
+ q('#suggestions').append(button)
+}
+q('#clear').onclick=()=>{if(!busy){log.replaceChildren();q('#clear').hidden=true;topic.focus()}}
+ask.onsubmit=async e=>{
  e.preventDefault()
- const question=q('#topic').value, out=q('#result'),words=normalize(question).match(/[a-z0-9]+/g)||[]
- const data=[...projects.map(p=>p.slice(1).join(' ')),...papers.map(p=>p[1]+' https://doi.org/'+p[0])]
- out.textContent='Consultando…'
+ const message=topic.value.trim()
+ if(!message||busy)return
+ busy=true;topic.value='';say(message,true)
+ const key=normalize(message),hit=faq.find(f=>f[0]===message||f[1].test(key))
  try{
- if(!window.LanguageModel||await LanguageModel.availability()!=='available')throw Error()
- const session=await LanguageModel.create()
- try{out.textContent='IA local · '+await session.prompt('Em português, responda brevemente apenas com fatos desta lista. Se faltar informação, diga isso. '+data.join('\n')+'\nPergunta: '+question)}finally{session.destroy()}
- }catch{
- const hits=data.map((t,i)=>({i,t,n:words.filter(w=>(w.length>3||['ia','iot','avc'].includes(w))&&normalize(t).includes(w)).length})).filter(o=>o.n).sort((a,b)=>b.n-a.n)
- out.textContent=hits.length?'Busca por palavras-chave':'Busca por palavras-chave · Tente Arduino, água ou campus.'
- for(const {i} of hits.slice(0,4)){const a=document.createElement('a');a.style.display='block'
- if(i<projects.length){a.href='#projetos';a.textContent=projects[i][1];a.onclick=()=>{const t=q('#cards').children[i];if(t.hidden)more.click();t.click()}}
- else{const [doi,t]=papers[i-projects.length];a.href='https://doi.org/'+doi;a.textContent=t}
- out.append(a)}
- }}
+ if(hit)return say(hit[2],false,[['Ver no site',hit[3]]])
+ const words=key.split(/[^a-z0-9]+/).filter(w=>w.length>2&&!['com','para','uma','ele','sobre','qual','quais','que','tem','william','voce','como','artigos','artigo','projetos','projeto'].includes(w)||w==='ia')
+ const hits=info.map((t,i)=>({i,n:words.filter(w=>normalize(t).includes(w)).length})).filter(o=>o.n).sort((a,b)=>b.n-a.n).slice(0,3)
+ if(!hits.length)return say('Não encontrei isso no perfil. Tente perguntar sobre Arduino, água ou o mestrado.')
+ const refs=hits.map(({i})=>i<faq.length?[faq[i][0],faq[i][3]]:i<faq.length+projects.length?[projects[i-faq.length][1],'#projetos']:papers[i-faq.length-projects.length]).map(([t,u])=>u.startsWith('10.')?[u,'https://doi.org/'+u]:[t,u])
+ if(await local){
+ const waiting=say('Consultando o modelo local…');let session
+ try{
+ session=await LanguageModel.create()
+ const answer=await session.prompt('Responda em português, em até 3 frases, somente com os fatos fornecidos. Se não houver informação diga que não sabe. Fatos: '+hits.map(h=>info[h.i]).join('\n')+'\nPergunta: '+message)
+ return say('IA local · '+answer,false,refs)
+ }catch{}finally{waiting.remove();session?.destroy()}
+ }
+ say('Busca local · '+info[hits[0].i],false,refs)
+ }finally{busy=false}
+}

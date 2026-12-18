@@ -9,3 +9,16 @@ section,footer{width:min(1080px,86%);margin:auto;padding:55px 0;border-top:1px s
 @media(max-width:700px){.hero{padding-bottom:41px}.float{font-size:clamp(1.8rem,8vw,2.6rem)}}
 .links{flex-wrap:wrap}#posts{margin:18px 0 42px}#posts summary{font-size:1rem}#topic{display:block;width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:inherit;font:inherit;margin:12px 0}#result a{margin-top:10px;color:var(--blue)}#contato aside{min-width:0}#result{overflow-wrap:anywhere}#ask button,#contato .more{background:var(--ink);color:var(--paper)}#result{margin-top:12px}
 @media(max-width:1060px){nav{display:none}nav.open{display:grid;top:100%;width:90%;border-radius:24px;padding:12px;box-shadow:0 8px 25px #0001}#menu{display:block}}
+
+.portrait{width:146px;height:146px}.portrait img{object-position:center}
+#contato .two{grid-template-columns: .85fr 1.15fr;gap:4%}#contato aside{padding:24px;min-width:0}#contato h3{margin:0 0 16px}
+#contato .more{display:inline-block;margin:4px 0}#contato .booking{background:var(--blue);color:var(--paper)}
+#suggestions,.bio{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+#suggestions button,.bio span{border-radius:22px;padding:7px 12px;font-size:.91rem;background:var(--paper);border:1px solid var(--line)}
+#suggestions button:hover{border-color:var(--blue)}.bio span{background:var(--soft)}
+#ask label,#mode{font-size:.91rem;color:var(--muted)}#ask input{margin:0;min-width:0;flex:1}
+.query{display:flex;gap:6px;margin:8px 0}#mode{display:block}#result{max-height:340px;overflow:auto}
+#result p{margin:10px 0;padding:14px;border-radius:18px 18px 18px 3px;background:var(--paper)}
+#result p.user{background:var(--ink);color:var(--paper);border-radius:18px 18px 3px 18px;margin-left:auto;width:fit-content;max-width:90%}
+#result a{font-size:.94rem}#clear{font-size:.88rem;text-decoration:underline;margin-top:10px}
+@media(max-width:800px){#contato .two{grid-template-columns:1fr;gap:30px}#contato aside{padding:16px}.portrait{width:106px;height:106px}}
