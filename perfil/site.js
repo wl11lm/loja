@@ -74,7 +74,7 @@ const faq=[
 ['O que ele pesquisa?',/pesquisa|mestrado|unicamp|xai|viva bem/,'William escolheu a Unicamp para o mestrado. Seu interesse é entender como explicar as decisões de modelos de IA no projeto Viva Bem.','#sobre'],
 ['Como foi o TCC?',/tcc|guidao|navegacao|zephyr/,projects[0][2]+' '+projects[0][3],'#projetos'],
 ['Quais esportes pratica?',/esporte|hobb|tenis|tennis|bike|mtb|praia|corrida|trilha|musculacao/,'Tênis, beach tennis, corrida, musculação, mountain bike e trilhas. Também curte uma praia.','#caderno'],
-['Como marcar uma reunião?',/agenda|contato|reuniao|horario|disponibil|marcar/,'Para combinar uma reunião, confira as opções de contato na seção Um café virtual.','#booking'],
+['Como marcar uma reunião?',/agenda|contato|reuniao|horario|disponibil|marcar/,'Escolha um horário livre e confirme a reunião no Google Agenda.',q('#booking a').href],
 ['Quem é o William?',/quem|formacao|graduacao|graduou|engenheiro|faculdade/,'William Marreiro Brito é engenheiro de computação pela UFC em Quixadá e técnico em Informática. Participou do PET Tecnologia da Informação e liderou uma iniciativa de letramento digital.','#sobre'],
 ['Quantos artigos?',/quant.*(artigo|publica)|^publicacoes$|^artigos$/,'O portfólio reúne '+papers.length+' artigos. Você pode filtrar por ano e abrir os trabalhos pelo DOI.','#publicacoes'],
 ['Loja',/loja|lojinha|comprar|venda/,'Na lojinha, você pode escolher os itens e combinar a compra pelo WhatsApp.','/loja/']]
@@ -86,7 +86,7 @@ local.then(ok=>{if(ok)modeLabel.textContent='Respostas do perfil e IA local nest
 function say(message,user=false,links=[]){
  const p=document.createElement('p');p.textContent=message
  if(user)p.className='user'
- for(const [title,url] of links){const a=document.createElement('a');a.href=url;a.textContent=title;p.append(a)}
+ for(const [title,url] of links){const a=document.createElement('a');a.href=url;if(url.startsWith('https:')){a.target='_blank';a.rel='noopener noreferrer'}a.textContent=title;p.append(a)}
  log.append(p);log.scrollTop=log.scrollHeight;q('#clear').hidden=false
  return p
 }
@@ -103,7 +103,7 @@ ask.onsubmit=async e=>{
  busy=true;topic.value='';say(message,true)
  const key=normalize(message),hit=faq.find(f=>f[0]===message||f[1].test(key))
  try{
- if(hit)return say(hit[2],false,[['Ver no site',hit[3]]])
+ if(hit)return say(hit[2],false,[[hit[3].startsWith('https:')?'Ver horários e agendar':'Ver no site',hit[3]]])
  const words=key.split(/[^a-z0-9]+/).filter(w=>w.length>2&&!['com','para','uma','ele','sobre','qual','quais','que','tem','william','voce','como','artigos','artigo','projetos','projeto'].includes(w)||w==='ia')
  const hits=info.map((t,i)=>({i,n:words.filter(w=>normalize(t).includes(w)).length})).filter(o=>o.n).sort((a,b)=>b.n-a.n).slice(0,3)
  if(!hits.length)return say('Não encontrei isso no perfil. Tente perguntar sobre Arduino, água ou o mestrado.')
