@@ -7,7 +7,7 @@ const projects=[
 ]
 const q=s=>document.querySelector(s),dlg=q('dialog'),more=q('.more'),nav=q('nav')
 const papers=[["10.5753/wie.2026.28251", "Conectando Teoria e Prática: Uma Abordagem Experimental para o Ensino de Autômatos Finitos Determinísticos com Arduino"], ["10.5753/semish.2026.23839", "Protótipo de tecnologia assistiva para detecção de movimento e força dos dedos para reabilitação pós-acidente vascular cerebral (AVC)"], ["10.5753/wei.2026.22504", "Letramento Digital com Inteligência Artificial para Professores do Ensino Médio: Diagnóstico de Percepções e Proposta Formativa em Escolas Públicas"], ["10.5753/semish.2025.9243", "Sistema em Tempo Real de Monitoramento da Qualidade de Água e Prevenção de Mosquitos"], ["10.5753/eniac.2025.14421", "Optimizing Energy Savings on University Campus Using IoT and Automated Planning"], ["10.5753/wie.2025.13325", "Integração do Ensino de Programação no Currículo Escolar: Contribuições e Desafios do Projeto de Extensão Programação nas Escolas"], ["10.5753/wie.2024.242418", "PET-Recebe: Apresentando um Campus Universitário Temático na Área de Tecnologia da Informação para Estudantes de Escolas Públicas do Interior do Ceará"], ["10.5753/wie.2023.235249", "Arduino como ferramenta para ensino de programação em sistemas embarcados: Um relato de experiência"]]
-const play=q('.play'),icons=['🎾','💻','🏝️','🧠','🚴‍♂️','🏋️‍♂️'],slots=[[18,16,-16],[9,47,-13],[19,77,9],[81,16,14],[91,47,10],[81,77,-12]]
+const play=q('.play'),icons=['🌊','💻','🏝️','🧠','🚴‍♂️','🏋️‍♂️'],slots=[[18,16,-16],[9,47,-13],[19,77,9],[81,16,14],[91,47,10],[81,77,-12]]
 
 let order=[0,1,2,3,4,5]
 function place(el,i){
@@ -70,10 +70,10 @@ posts.forEach(([year,icon,title,body,doi])=>{
 })
 const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 const faq=[
-['De onde ele é?',/origem|nasceu|de onde|natural de|quixeramobim/,'William é de Quixeramobim, no sertão central do Ceará. Estudou em Quixadá, na UFC.','#sobre'],
+['De onde ele é?',/idade|quantos anos|onde mora|onde ele mora|onde voce mora|cidade|reside|origem|nasceu|de onde|natural de|quixeramobim/,'William tem 22 anos e mora em Quixeramobim, no sertão central do Ceará. Estudou em Quixadá, na UFC.','#sobre'],
 ['O que ele pesquisa?',/pesquisa|mestrado|unicamp|xai|viva bem/,'William escolheu a Unicamp para o mestrado. Seu interesse é entender como explicar as decisões de modelos de IA no projeto Viva Bem.','#sobre'],
-['Como foi o TCC?',/tcc|guidao|navegacao|zephyr/,projects[0][2]+' '+projects[0][3],'#projetos'],
-['Quais esportes pratica?',/esporte|hobb|tenis|tennis|bike|mtb|praia|corrida|trilha|musculacao/,'Tênis, beach tennis, corrida, musculação, mountain bike e trilhas. Também curte uma praia.','#caderno'],
+['Como foi o TCC?',/tcc|guidao|navegacao|zephyr/, 'Ele desenvolveu um navegador para o guidão de bicicletas e motos, com uma tela de papel eletrônico conectada ao celular.','#projetos'],
+['Quais esportes pratica?',/esporte|hobb|beach|bike|mtb|praia|corrida|trilha|musculacao/,'Ele curte beach tennis, corrida, musculação, MTB e trilhas. Tudo por diversão, como amador 😄','#caderno'],
 ['Como marcar uma reunião?',/agenda|contato|reuniao|horario|disponibil|marcar/,'Escolha um horário livre e confirme a reunião no Google Agenda.',q('#booking a').href],
 ['Quem é o William?',/quem|formacao|graduacao|graduou|engenheiro|faculdade/,'William Marreiro Brito é engenheiro de computação pela UFC em Quixadá e técnico em Informática. Participou do PET Tecnologia da Informação e liderou uma iniciativa de letramento digital.','#sobre'],
 ['Quantos artigos?',/quant.*(artigo|publica)|^publicacoes$|^artigos$/,'O portfólio reúne '+papers.length+' artigos. Você pode filtrar por ano e abrir os trabalhos pelo DOI.','#publicacoes'],
