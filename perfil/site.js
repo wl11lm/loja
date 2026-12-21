@@ -70,19 +70,21 @@ posts.forEach(([year,icon,title,body,doi])=>{
 })
 const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 const faq=[
-['De onde ele é?',/idade|quantos anos|onde mora|onde ele mora|onde voce mora|cidade|reside|origem|nasceu|de onde|natural de|quixeramobim/,'William tem 22 anos e mora em Quixeramobim, no sertão central do Ceará. Estudou em Quixadá, na UFC.','#sobre'],
-['O que ele pesquisa?',/pesquisa|mestrado|unicamp|xai|viva bem/,'William escolheu a Unicamp para o mestrado. Seu interesse é entender como explicar as decisões de modelos de IA no projeto Viva Bem.','#sobre'],
-['Como foi o TCC?',/tcc|guidao|navegacao|zephyr/, 'Ele desenvolveu um navegador para o guidão de bicicletas e motos, com uma tela de papel eletrônico conectada ao celular.','#projetos'],
-['Quais esportes pratica?',/esporte|hobb|beach|bike|mtb|praia|corrida|trilha|musculacao/,'Ele curte beach tennis, corrida, musculação, MTB e trilhas. Tudo por diversão, como amador 😄','#caderno'],
-['Como marcar uma reunião?',/agenda|contato|reuniao|horario|disponibil|marcar/,'Escolha um horário livre e confirme a reunião no Google Agenda.',q('#booking a').href],
-['Quem é o William?',/quem|formacao|graduacao|graduou|engenheiro|faculdade/,'William Marreiro Brito é engenheiro de computação pela UFC em Quixadá e técnico em Informática. Participou do PET Tecnologia da Informação e liderou uma iniciativa de letramento digital.','#sobre'],
-['Quantos artigos?',/quant.*(artigo|publica)|^publicacoes$|^artigos$/,'O portfólio reúne '+papers.length+' artigos. Você pode filtrar por ano e abrir os trabalhos pelo DOI.','#publicacoes'],
+['Projetos',/^projetos?$/,'Aqui estão alguns projetos de sistemas embarcados, IoT e educação.','#projetos'],
+['Artigos',/quant.*(artigo|publica)|^publicacoes$|^artigos?$/,'Há '+papers.length+' artigos na lista. Dá para filtrar por ano e abrir cada publicação pelo DOI.','#publicacoes'],
+['PET TI',/\bpet\b|letramento digital/,'Sou bolsista do PET TI da UFC Quixadá há quatro anos. Participei do grupo de estudos em IoT e coordenei as atividades de letramento digital.','#sobre'],
+['Mestrado',/mestrado|unicamp|feec|xai|viva bem/,'Fui aprovado no mestrado da FEEC da Unicamp. Vou estudar IA explicável no Viva Bem, projeto da Unicamp em parceria com a Samsung e a FAPESP.','#sobre'],
+['Agendar reunião',/agenda|contato|reuniao|horario|disponibil|marcar/,'Escolha um horário livre e confirme a reunião no Google Agenda.',q('#booking a').href],
+['Cidade',/idade|quantos anos|onde mora|onde ele mora|onde voce mora|cidade|reside|origem|nasceu|de onde|natural de|quixeramobim/,'Tenho 22 anos e moro em Quixeramobim, no Sertão Central do Ceará.','#sobre'],
+['TCC',/tcc|guidao|navegacao|zephyr/,'No TCC, desenvolvi um navegador para o guidão de bicicletas e motos, com uma tela de papel eletrônico conectada ao celular.','#projetos'],
+['Esportes',/esporte|hobb|beach|bike|mtb|praia|corrida|trilha|musculacao/,'Curto beach tennis, corrida, musculação, MTB e trilhas. Tudo por diversão 😄','#caderno'],
+['Formação',/quem|formacao|graduacao|graduou|formado|engenheiro|faculdade|tecnico|onde estuda/,'Fiz o técnico em Informática na EEEP Dr. José Alves da Silveira e curso Engenharia de Computação na UFC, campus de Quixadá.','#sobre'],
 ['Loja',/loja|lojinha|comprar|venda/,'Na lojinha, você pode escolher os itens e combinar a compra pelo WhatsApp.','/loja/']]
 const log=q('#result'),ask=q('#ask'),topic=q('#topic'),modeLabel=q('#mode')
 let busy=false
 const info=[...faq.map(f=>f[2]),...projects.map(p=>p.join(' ')),...papers.map(p=>p[1]+' · '+p[0])]
 const local=Promise.resolve().then(async()=>window.LanguageModel&&await LanguageModel.availability()==='available').catch(()=>false)
-local.then(ok=>{if(ok)modeLabel.textContent='Respostas do perfil e IA local neste navegador'})
+local.then(ok=>{if(ok)modeLabel.textContent='Busca com IA local neste navegador'})
 function say(message,user=false,links=[]){
  const p=document.createElement('p');p.textContent=message
  if(user)p.className='user'
@@ -106,7 +108,7 @@ ask.onsubmit=async e=>{
  if(hit)return say(hit[2],false,[[hit[3].startsWith('https:')?'Ver horários e agendar':'Ver no site',hit[3]]])
  const words=key.split(/[^a-z0-9]+/).filter(w=>w.length>2&&!['com','para','uma','ele','sobre','qual','quais','que','tem','william','voce','como','artigos','artigo','projetos','projeto'].includes(w)||w==='ia')
  const hits=info.map((t,i)=>({i,n:words.filter(w=>normalize(t).includes(w)).length})).filter(o=>o.n).sort((a,b)=>b.n-a.n).slice(0,3)
- if(!hits.length)return say('Não encontrei isso no perfil. Tente perguntar sobre Arduino, água ou o mestrado.')
+ if(!hits.length)return say('Não encontrei isso no site. Tente perguntar sobre Arduino, água ou o mestrado.')
  const refs=hits.map(({i})=>i<faq.length?[faq[i][0],faq[i][3]]:i<faq.length+projects.length?[projects[i-faq.length][1],'#projetos']:papers[i-faq.length-projects.length]).map(([t,u])=>u.startsWith('10.')?[u,'https://doi.org/'+u]:[t,u])
  if(await local){
  const waiting=say('Consultando o modelo local…');let session
